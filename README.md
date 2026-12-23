@@ -2,6 +2,7 @@
 
 > A powerful Python-based **Model Context Protocol (MCP)** server that enables AI assistants to manage remote Linux machines over SSH — directly from your chat interface.
 
+[![Tests](https://github.com/Pawangunjkar/linux-ssh-mcp/actions/workflows/tests.yml/badge.svg)](https://github.com/Pawangunjkar/linux-ssh-mcp/actions/workflows/tests.yml)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
 [![MCP Protocol](https://img.shields.io/badge/protocol-MCP-green.svg)](https://modelcontextprotocol.io/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
@@ -71,10 +72,10 @@ Traditional AI code assistants can run commands on your *local* machine. This MC
 
 ## 📥 Quick Install
 
-### Option 1: PyPI / uvx (Recommended)
+### Option 1: Run with uvx (recommended)
 
 ```bash
-uvx linux-ssh-mcp
+uvx --from git+https://github.com/Pawangunjkar/linux-ssh-mcp linux-ssh-mcp
 ```
 
 **Cursor / Claude Desktop** — add to `.cursor/mcp.json`:
@@ -84,7 +85,7 @@ uvx linux-ssh-mcp
   "mcpServers": {
     "linux-ssh": {
       "command": "uvx",
-      "args": ["linux-ssh-mcp"],
+      "args": ["--from", "git+https://github.com/Pawangunjkar/linux-ssh-mcp", "linux-ssh-mcp"],
       "env": {
         "SSH_HOST": "your-host",
         "SSH_PORT": "22",
@@ -96,13 +97,7 @@ uvx linux-ssh-mcp
 }
 ```
 
-### Option 2: Smithery
-
-```bash
-npx -y @smithery/cli install linux-ssh-mcp --client cursor
-```
-
-### Option 3: Clone from GitHub
+### Option 2: Clone from GitHub
 
 ```bash
 git clone https://github.com/Pawangunjkar/linux-ssh-mcp.git
@@ -110,8 +105,6 @@ cd linux-ssh-mcp
 uv sync
 uv run linux-ssh-mcp
 ```
-
-> See [PUBLISHING.md](PUBLISHING.md) for PyPI, Smithery, and directory submission steps.
 
 ---
 
@@ -270,14 +263,14 @@ Each AI IDE reads MCP server configurations from a JSON file. The server is laun
 
 Every IDE uses the same core JSON structure:
 
-**Recommended (PyPI / uvx — no clone required):**
+**Recommended (uvx, no clone required):**
 
 ```json
 {
   "mcpServers": {
     "linux-ssh": {
       "command": "uvx",
-      "args": ["linux-ssh-mcp"],
+      "args": ["--from", "git+https://github.com/Pawangunjkar/linux-ssh-mcp", "linux-ssh-mcp"],
       "env": {
         "SSH_HOST": "your-host",
         "SSH_PORT": "22",
@@ -311,7 +304,7 @@ Every IDE uses the same core JSON structure:
 | Field | Purpose |
 |---|---|
 | `"linux-ssh"` | A unique name for this MCP server (you can change it) |
-| `"command"` | `uvx` (PyPI) or `uv` (from source) |
+| `"command"` | `uvx` (from GitHub) or `uv` (from source) |
 | `"args"` | Package name (`linux-ssh-mcp`) or source path + `linux-ssh-mcp` |
 | `"env"` | **OPTIONAL** — Environment variables for default SSH credentials |
 
@@ -2134,6 +2127,21 @@ ssh_failed_logins()
 **Returns:** Recent failed login attempts with timestamp, username attempted, source IP address, and authentication method.
 
 ---
+
+## Safety
+
+- **Read-only mode:** set `MCP_READ_ONLY=true` and only the 41 tools that cannot change anything remotely are
+  offered. The other 21 are not registered at all, so the assistant cannot call them.
+- **Preview first:** these return a preview and do nothing until they are called again with `confirm=true`:
+  `ssh_delete`, `ssh_kill_process`, `ssh_remove_package`, `ssh_remove_cron`.
+- **Risky commands:** `ssh_execute`, `ssh_execute_script`, `ssh_execute_background`, `ssh_docker_exec`, `ssh_docker_compose`, `ssh_manage_service` ask for the same confirmation when the
+  call looks destructive, for example `rm -rf`, `reboot`, or stopping a service. This catches accidents. It is not a
+  security boundary, so use read-only mode or a limited SSH user when you need one.
+- **Tool annotations:** every tool tells the client whether it only reads or can destroy something, so clients can
+  ask before running it.
+- **HTTP mode is private by default:** it listens on `127.0.0.1`. Any other address needs `MCP_AUTH_TOKEN`, and clients
+  must send `Authorization: Bearer <token>`. For Docker: `docker run -e MCP_AUTH_TOKEN=... -p 127.0.0.1:8080:8080 ...`.
+  Set `MCP_ALLOW_UNAUTHENTICATED=true` only behind a gateway that already checks callers.
 
 ## 🔀 Multi-Session Usage Examples
 

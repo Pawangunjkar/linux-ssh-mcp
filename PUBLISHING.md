@@ -35,7 +35,7 @@ twine upload dist/*
 ### Verify install
 
 ```bash
-uvx linux-ssh-mcp --help
+uvx --from git+https://github.com/Pawangunjkar/linux-ssh-mcp linux-ssh-mcp --help
 # Or add to MCP config:
 ```
 
@@ -44,7 +44,7 @@ uvx linux-ssh-mcp --help
   "mcpServers": {
     "linux-ssh": {
       "command": "uvx",
-      "args": ["linux-ssh-mcp"],
+      "args": ["--from", "git+https://github.com/Pawangunjkar/linux-ssh-mcp", "linux-ssh-mcp"],
       "env": {
         "SSH_HOST": "your-host",
         "SSH_USERNAME": "ubuntu",
@@ -66,7 +66,7 @@ Smithery is the primary MCP package registry.
 3. Smithery reads `smithery.yaml` automatically
 4. Complete the review flow
 
-**Prerequisite:** Publish to PyPI first (Smithery uses `uvx linux-ssh-mcp`).
+**Prerequisite:** Publish to PyPI first (Smithery uses `uvx --from git+https://github.com/Pawangunjkar/linux-ssh-mcp linux-ssh-mcp`).
 
 **CLI alternative:**
 

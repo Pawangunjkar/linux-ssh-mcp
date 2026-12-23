@@ -114,16 +114,16 @@ class QuotingTests(CommandCaptureTestCase):
 class GuardTests(CommandCaptureTestCase):
     def test_protected_paths_are_refused(self):
         for path in ("/", "/etc", "/etc/", "/usr/../usr", ""):
-            out = server.ssh_delete(path, recursive=True)
+            out = server.ssh_delete(path, recursive=True, confirm=True)
             self.assertIn("Refusing", out, path)
         self.assertEqual(self.commands, [])
 
     def test_invalid_inputs_are_rejected_before_running(self):
-        self.assertIn("Invalid signal", server.ssh_kill_process(123, signal="KILL; reboot"))
-        self.assertIn("Refusing", server.ssh_kill_process(1))
+        self.assertIn("Invalid signal", server.ssh_kill_process(123, signal="KILL; reboot", confirm=True))
+        self.assertIn("Refusing", server.ssh_kill_process(1, confirm=True))
         self.assertIn("Invalid host", server.ssh_check_port("x/1;id", 80))
         self.assertIn("Invalid cron schedule", server.ssh_add_cron("* * *", "echo"))
-        self.assertIn("must not be empty", server.ssh_remove_cron(""))
+        self.assertIn("must not be empty", server.ssh_remove_cron("", confirm=True))
         self.assertIn("Invalid permission", server.ssh_file_permissions("/tmp/x", "777; id"))
         self.assertIn("Invalid size", server.ssh_find_files("/", size="+1M -exec rm {} ;"))
         self.assertEqual(self.commands, [])
@@ -143,7 +143,7 @@ class GuardTests(CommandCaptureTestCase):
 
     def test_cron_remove_counts_matches(self):
         self.next_result = CommandResult(stdout="0\n", exit_code=1)
-        out = server.ssh_remove_cron("backup.sh")
+        out = server.ssh_remove_cron("backup.sh", confirm=True)
         self.assertIn("Nothing changed", out)
         self.assertEqual(len(self.commands), 1)
 

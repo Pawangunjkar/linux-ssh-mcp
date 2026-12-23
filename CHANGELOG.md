@@ -3,6 +3,16 @@
 ## [Unreleased]
 
 ### Security
+- **HTTP mode no longer listens on every network interface without a password.** The default address is
+  `127.0.0.1`; any other address needs `MCP_AUTH_TOKEN` (or an explicit `MCP_ALLOW_UNAUTHENTICATED=true`).
+  Docker and Cloud Run users must set one of them. Localhost mode also rejects foreign `Host` headers.
+- **`MCP_READ_ONLY=true`** registers only tools that cannot change anything remotely.
+- All tools carry MCP annotations (`readOnlyHint`, `destructiveHint`).
+- Locked libraries with published security fixes were updated (checked with `deps-mcp`).
+- These now return a preview until called with `confirm=true`: `ssh_execute`, `ssh_execute_script`, `ssh_execute_background`, `ssh_docker_exec`, `ssh_delete`, `ssh_kill_process`, `ssh_docker_compose`, `ssh_remove_package`, `ssh_manage_service`, `ssh_remove_cron` (the command, compose, and service tools only for risky calls).
+- README install commands use this repository. `uvx linux-ssh-mcp` installs an unrelated PyPI package.
+
+### Security
 - **Host keys are now verified.** The default policy `accept-new` trusts a host on first connection, saves its key
   to `<cache dir>/known_hosts`, and refuses to connect if the key later changes. `SSH_HOST_KEY_POLICY=strict`
   allows only known hosts; `insecure` restores the old no-verification behaviour. `~/.ssh/known_hosts` is honoured.

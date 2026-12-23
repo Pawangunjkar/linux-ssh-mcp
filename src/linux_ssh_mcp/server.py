@@ -21,6 +21,7 @@ from mcp.server.fastmcp import FastMCP
 
 from linux_ssh_mcp.ssh_manager import SSHManager
 from linux_ssh_mcp.credential_store import CredentialStore
+from linux_ssh_mcp.safety import confirm_first, install, run
 
 # ============================================================
 # Initialize MCP Server
@@ -35,6 +36,43 @@ mcp = FastMCP(
         "All tools default to session_name='default' if not specified."
     ),
 )
+
+# In read-only mode (MCP_READ_ONLY=true) only the read and local tools are registered.
+install(
+    mcp,
+    read=(
+        "ssh_list_*", "ssh_read_file", "ssh_file_info", "ssh_find_files", "ssh_disk_file_usage",
+        "ssh_search_in_files", "ssh_tail_file", "ssh_head_file", "ssh_search_logs", "ssh_system_info",
+        "ssh_disk_usage", "ssh_memory_usage", "ssh_cpu_info", "ssh_process_list", "ssh_top_processes",
+        "ssh_system_load", "ssh_network_info", "ssh_open_ports", "ssh_check_port", "ssh_check_service",
+        "ssh_check_updates", "ssh_ping", "ssh_dns_lookup", "ssh_docker_ps", "ssh_docker_logs",
+        "ssh_docker_images", "ssh_docker_stats", "ssh_docker_inspect", "ssh_user_info", "ssh_whoami",
+        "ssh_last_logins", "ssh_failed_logins",
+    ),
+    local=(
+        "ssh_connect", "ssh_disconnect", "ssh_disconnect_all", "ssh_save_credentials",
+    ),
+    destructive=(
+        "ssh_write_file", "ssh_move", "ssh_sed_replace", "ssh_change_owner", "ssh_file_permissions",
+        "ssh_extract",
+    ),
+)
+
+# Commands that destroy data or take a machine down. This catches common accidents. It is not
+# a security boundary: use MCP_READ_ONLY=true, which removes the command tools completely.
+_RISKY_COMMAND = re.compile(
+    r"\brm\s+(-\S+\s+)*(-\w*[rRf]|--recursive|--force)|\bfind\b.*\s-delete\b|\bmkfs|\bwipefs\b|\bshred\b"
+    r"|\bdd\b.*\bof=|>\s*/dev/(sd|nvme|vd|xvd)|\b(fdisk|parted)\b|\b(shutdown|reboot|poweroff|halt)\b|\binit\s+[06]\b"
+    r"|\bsystemctl\s+(stop|restart|disable|mask|kill)\b|\b(kill|pkill|killall)\b|\bcrontab\s+-r\b|\buserdel\b"
+    r"|\biptables\s+(-F|--flush)|\bdocker\s+(rm|rmi|kill|stop|system\s+prune|volume\s+(rm|prune))\b"
+    r"|\bdocker[ -]compose\b.*\bdown\b|\b(drop|truncate)\s+(table|database)\b|\bgit\s+(reset\s+--hard|clean\s+-\w*f)"
+    r"|\b(apt|apt-get|dnf|yum)\s+(\S+\s+)*(remove|purge|erase)\b",
+    re.IGNORECASE,
+)
+
+
+def _risky(field: str):
+    return lambda args: bool(_RISKY_COMMAND.search(str(args[field])))
 
 # Global SSH manager instance
 _credential_store = CredentialStore()
@@ -264,6 +302,7 @@ def _done(result, success: str) -> str:
 # ============================================================
 
 @mcp.tool()
+@confirm_first("run this command on session \"{session_name}\":\n{command}", when=_risky("command"))
 def ssh_execute(command: str, session_name: str = "default", timeout: int = 30) -> str:
     """
     Execute a shell command on the remote Linux machine.
@@ -280,6 +319,7 @@ def ssh_execute(command: str, session_name: str = "default", timeout: int = 30) 
 
 
 @mcp.tool()
+@confirm_first("run this script on session \"{session_name}\":\n{script}", when=_risky("script"))
 def ssh_execute_script(script: str, session_name: str = "default", timeout: int = 60) -> str:
     """
     Execute a multi-line bash script on the remote machine.
@@ -296,6 +336,7 @@ def ssh_execute_script(script: str, session_name: str = "default", timeout: int 
 
 
 @mcp.tool()
+@confirm_first("run this command in the background on session \"{session_name}\":\n{command}", when=_risky("command"))
 def ssh_execute_background(command: str, log_file: str = "", session_name: str = "default") -> str:
     """
     Run a command in the background using nohup.
@@ -392,6 +433,7 @@ def ssh_write_file(path: str, content: str, session_name: str = "default", appen
 
 
 @mcp.tool()
+@confirm_first("delete \"{path}\" on session \"{session_name}\" (recursive={recursive}).")
 @_guarded
 def ssh_delete(path: str, session_name: str = "default", recursive: bool = False) -> str:
     """
@@ -777,6 +819,7 @@ def ssh_top_processes(session_name: str = "default", count: int = 10, sort_by: s
 
 
 @mcp.tool()
+@confirm_first("send {signal} to process {pid} on session \"{session_name}\".")
 @_guarded
 def ssh_kill_process(pid: int, session_name: str = "default", signal: str = "TERM") -> str:
     """
@@ -925,6 +968,7 @@ def ssh_docker_logs(container: str, session_name: str = "default", lines: int = 
 
 
 @mcp.tool()
+@confirm_first("run this command in the container \"{container}\" on session \"{session_name}\":\n{command}", when=_risky("command"))
 @_guarded
 def ssh_docker_exec(container: str, command: str, session_name: str = "default") -> str:
     """
@@ -964,6 +1008,7 @@ def ssh_docker_stats(session_name: str = "default") -> str:
 
 
 @mcp.tool()
+@confirm_first("run \"docker compose {action}\" in \"{path}\" on session \"{session_name}\".", when=lambda args: args["action"] in ("down", "stop", "restart"))
 def ssh_docker_compose(action: str, path: str = ".", session_name: str = "default") -> str:
     """
     Run docker compose commands.
@@ -1042,6 +1087,7 @@ def ssh_install_package(package: str, session_name: str = "default") -> str:
 
 
 @mcp.tool()
+@confirm_first("remove the package(s) \"{package}\" on session \"{session_name}\".")
 @_guarded
 def ssh_remove_package(package: str, session_name: str = "default") -> str:
     """
@@ -1217,6 +1263,7 @@ def ssh_add_cron(schedule: str, command: str, session_name: str = "default") -> 
 
 
 @mcp.tool()
+@confirm_first("remove every cron job containing \"{pattern}\" on session \"{session_name}\".")
 @_guarded
 def ssh_remove_cron(pattern: str, session_name: str = "default") -> str:
     """
@@ -1327,6 +1374,7 @@ def ssh_check_service(service: str, session_name: str = "default") -> str:
 
 
 @mcp.tool()
+@confirm_first("{action} the service \"{service}\" on session \"{session_name}\".", when=lambda args: args["action"] in ("stop", "restart", "disable"))
 @_guarded
 def ssh_manage_service(service: str, action: str, session_name: str = "default") -> str:
     """
@@ -1379,33 +1427,7 @@ async def health_check(_request):
 
 def main() -> None:
     """Console entry point for PyPI / uvx installs and hosted HTTP containers."""
-    transport = os.environ.get("MCP_TRANSPORT", "").strip().lower()
-    if not transport:
-        if "--http" in sys.argv:
-            transport = "streamable-http"
-        elif os.environ.get("K_SERVICE"):
-            transport = "streamable-http"
-        else:
-            transport = "stdio"
-
-    if transport in ("http", "streamable-http", "sse"):
-        port = int(os.environ.get("PORT", "8080"))
-        host = os.environ.get("HOST", "0.0.0.0")
-        mcp.settings.host = host
-        mcp.settings.port = port
-        mcp.settings.stateless_http = True
-        mcp.settings.json_response = True
-        try:
-            from mcp.server.transport_security import TransportSecuritySettings
-            mcp.settings.transport_security = TransportSecuritySettings(
-                enable_dns_rebinding_protection=False,
-            )
-        except ImportError:
-            pass
-        resolved = "sse" if transport == "sse" else "streamable-http"
-        mcp.run(transport=resolved)
-    else:
-        mcp.run(transport="stdio")
+    run(mcp)
 
 
 if __name__ == "__main__":
