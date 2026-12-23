@@ -78,6 +78,15 @@ Traditional AI code assistants can run commands on your *local* machine. This MC
 uvx --from git+https://github.com/Pawangunjkar/linux-ssh-mcp linux-ssh-mcp
 ```
 
+**Windows says "An Application Control policy has blocked this file"?** Smart App Control blocks the small `.exe` that
+`uvx` creates. Start the server through Python instead:
+
+```bash
+uvx --from git+https://github.com/Pawangunjkar/linux-ssh-mcp python -m linux_ssh_mcp
+```
+
+In a JSON config, use `"args": ["--from", "git+https://github.com/Pawangunjkar/linux-ssh-mcp", "python", "-m", "linux_ssh_mcp"]`.
+
 **Cursor / Claude Desktop** — add to `.cursor/mcp.json`:
 
 ```json
